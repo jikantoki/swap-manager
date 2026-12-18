@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=スワップマネージャー
+Name[en]=Swap Manager
+GenericName=Swap Manager
+Comment=スワップファイルの容量を変更する
+Comment[en]=Change the swap file size
+Exec=swap-manager
+Icon=xyz.enoki.swapmanager
+Terminal=false
+Categories=System;Settings;
+Keywords=swap;スワップ;memory;メモリ;
+StartupWMClass=xyz.enoki.swapmanager
