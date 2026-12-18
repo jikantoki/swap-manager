@@ -22,7 +22,7 @@ MIB = 1024 * 1024
 GIB = 1024 * MIB
 
 # Selectable sizes.  Labels follow the user's wording
-# (オフ/500MB/1GB/2GB/4GB); 0 means turning the managed swapfile off
+# (オフ/500MB/1GB/2GB/4GB、4GBが推奨); 0 means turning the managed swapfile off
 # (swapoff + remove the fstab line + delete /swapfile).  The actual
 # sizes are MiB/GiB based so they match what tools like
 # `free -h` / `swapon --show` report.
@@ -31,7 +31,7 @@ SIZE_OPTIONS = (
     ("500MB", 500 * MIB),
     ("1GB", 1 * GIB),
     ("2GB", 2 * GIB),
-    ("4GB", 4 * GIB),
+    ("4GB（推奨）", 4 * GIB),
 )
 ALLOWED_SIZES_BYTES = tuple(size for _label, size in SIZE_OPTIONS)
 ALLOWED_SIZES_MIB = tuple(size // MIB for _label, size in SIZE_OPTIONS)

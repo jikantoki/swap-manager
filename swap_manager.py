@@ -131,7 +131,7 @@ class SwapManagerApp:
             self.radios.append(radio)
         ttk.Label(
             select,
-            text="容量は MiB/GiB 換算です（例: 1GB = 1024 MiB）。"
+            text="推奨は 4GB です。容量は MiB/GiB 換算です（例: 1GB = 1024 MiB）。"
             "適用すると管理者認証のあと /swapfile を作り直し、"
             "/etc/fstab にも登録します。"
             "「オフ」では /swapfile を無効化し、fstab の行と"
