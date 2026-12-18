@@ -42,6 +42,8 @@ pkexec 経由の小さなヘルパーだけに閉じ込めています。
 sudo apt install ./dist/swap-manager.deb
 ```
 
+`dist/` と `*.deb` は `.gitignore` で git から除外しています。deb はリポジトリに含めず、`./build.sh` でその都度 `dist/swap-manager.deb` を生成してください。
+
 依存パッケージ（`python3`, `python3-tk`, `policykit-1`, `util-linux`）は
 apt が自動で入れます。インストール時にスワップ設定は変更しません。
 

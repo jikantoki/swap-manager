@@ -1,0 +1,7 @@
+# Build artifacts (./build.sh generates dist/swap-manager.deb)
+dist/
+*.deb
+
+# Python
+__pycache__/
+*.py[cod]
