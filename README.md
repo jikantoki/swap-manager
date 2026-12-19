@@ -1,4 +1,4 @@
-# スワップマネージャー (xyz.enoki.swapmanager)
+# スワップマネージャー
 
 Ubuntu 向けの小さな GUI アプリ。現在のスワップを表示し、
 **オフ / 500MB / 1GB / 2GB / 4GB（推奨）** から選んで `/swapfile` の容量を変更できます
