@@ -4,7 +4,7 @@
 #   ./build.sh [VERSION] [OUTPUT_DIR]   # default output: dist/swap-manager.deb
 #
 # Installing the .deb (sudo apt install ./dist/swap-manager.deb):
-#   - installs dependencies: python3, python3-tk, policykit-1, util-linux
+#   - installs dependencies: python3, python3-pyqt6.qtwebengine, pkexec, util-linux
 #   - installs the GUI as /usr/bin/swap-manager
 #   - installs the privileged helper as /usr/lib/swap-manager/swap-helper
 #     (run through pkexec; see the polkit policy below)
@@ -13,10 +13,10 @@
 # It does not change any swap settings at install time.
 set -eu
 
-VERSION=${1:-0.2.0}
 SRC=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+VERSION=${1:-$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$SRC/swap_manager.py")}
 OUTDIR=${2:-"$SRC/dist"}
-DEPENDS=${SWAP_MANAGER_DEPENDS:-"python3 (>= 3.9), python3-tk, policykit-1, util-linux"}
+DEPENDS=${SWAP_MANAGER_DEPENDS:-"python3 (>= 3.9), python3-pyqt6.qtwebengine, pkexec | policykit-1, util-linux"}
 MAINTAINER=${SWAP_MANAGER_MAINTAINER:-"ときえのき <enoki@enoki.xyz>"}
 
 command -v dpkg-deb >/dev/null 2>&1 || {
@@ -30,6 +30,7 @@ trap 'rm -rf "$STAGE"' EXIT INT TERM
 install -d -m 0755 \
   "$STAGE/DEBIAN" \
   "$STAGE/usr/lib/swap-manager" \
+  "$STAGE/usr/share/swap-manager/web" \
   "$STAGE/usr/bin" \
   "$STAGE/usr/share/applications" \
   "$STAGE/usr/share/polkit-1/actions" \
@@ -39,6 +40,7 @@ install -d -m 0755 \
 
 install -m 0644 "$SRC/swap_manager.py" "$SRC/swap_common.py" \
   "$STAGE/usr/lib/swap-manager/"
+install -m 0644 "$SRC"/web/* "$STAGE/usr/share/swap-manager/web/"
 # The helper must be executable: pkexec runs it directly, and the polkit
 # policy annotates this exact path.
 install -m 0755 "$SRC/swap_helper.py" "$STAGE/usr/lib/swap-manager/swap-helper"
@@ -75,7 +77,8 @@ Description: Swap Manager - change the swap file size from a GUI (xyz.enoki.swap
  xyz.enoki.swapmanager.apply), which rebuilds the swapfile safely
  (build new file, swapoff, replace, swapon) and ensures the
  /swapfile line in /etc/fstab. Partition/zram swap is never resized
- or disabled.
+ or disabled. The user interface is a local web page shown in its own
+ window (Qt WebEngine) with light and dark themes.
 EOF
 
 mkdir -p "$OUTDIR"

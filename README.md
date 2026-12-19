@@ -5,14 +5,19 @@ Ubuntu 向けの小さな GUI アプリ。現在のスワップを表示し、
 （「オフ」ではスワップファイルを無効化し、ファイル自体も削除します）。
 
 コマンドを打たずにスワップ容量を変えたい、という用途のためのものです。
-依存は Python 標準ライブラリ + Tkinter のみで、特権操作は
-pkexec 経由の小さなヘルパーだけに閉じ込めています。
+画面は Web（HTML/CSS/JS）で作り、Qt WebEngine の独立ウィンドウで表示します
+（PyQt6 WebEngine が無い環境では既定のブラウザで開きます）。
+特権操作は pkexec 経由の小さなヘルパーだけに閉じ込めています。
+
+- ライト / ダーク / 自動（システムに合わせる）のテーマ切り替えに対応（設定は `~/.config/swap-manager/settings.json` に保存）
+- タッチ操作しやすい大きなボタン（タブレット向け）
 
 ## できること
 
 - 現在のスワップを一覧表示（パス・種類・容量・使用量・使用率）
   - 種類は **スワップファイル / パーティション / zram** を判別します
   - 3 秒ごとに自動更新
+  - 合計の使用率をリング表示し、メモリ（RAM）の容量と空きも表示します
 - オフ / 500MB / 1GB / 2GB / 4GB から選んで適用（**スワップは 4GB が推奨**です。GUI でも「4GB（推奨）」と表示します）（容量は MiB/GiB 換算。
   例: 1GB = 1024 MiB）
 - 「オフ」では `swapoff /swapfile` し、`/etc/fstab` の `/swapfile` 行を除去
@@ -44,7 +49,7 @@ sudo apt install ./dist/swap-manager.deb
 
 `dist/` と `*.deb` は `.gitignore` で git から除外しています。deb はリポジトリに含めず、`./build.sh` でその都度 `dist/swap-manager.deb` を生成してください。
 
-依存パッケージ（`python3`, `python3-tk`, `policykit-1`, `util-linux`）は
+依存パッケージ（`python3`, `python3-pyqt6.qtwebengine`, `pkexec`（または `policykit-1`）, `util-linux`）は
 apt が自動で入れます。インストール時にスワップ設定は変更しません。
 
 インストール後はアプリ一覧の「スワップマネージャー」から起動するか、
@@ -53,7 +58,7 @@ apt が自動で入れます。インストール時にスワップ設定は変�
 ## 使い方
 
 1. 起動すると現在のスワップが表示されます。
-2. 新しい容量（オフ / 500MB / 1GB / 2GB / 4GB）を選びます。迷ったら推奨の 4GB を選んでください。
+2. 新しい容量（オフ / 500MB / 1GB / 2GB / 4GB）のボタンを押して選びます。迷ったら推奨の 4GB を選んでください。
    現在の `/swapfile` に近い容量が最初から選択されています
    （スワップが何もない場合は「オフ」が初期選択です）。
 3. 「適用する」を押すと確認ダイアログが出ます。
@@ -110,6 +115,8 @@ fstab の内容・ファイル・有効状態を可能な限り元に戻しま�
 ```sh
 ./run.sh              # GUI 起動（適用時は pkexec でローカルヘルパーを実行）
 ./run.sh --dry-run    # 適用しても計画表示のみで、何も変更しない
+./run.sh --browser    # 専用ウィンドウではなく既定のブラウザで開く
+./run.sh --server-only --dry-run   # サーバーだけ起動して URL を表示（画面の開発用）
 python3 swap_manager.py --check   # GUI なしで現在の状態を JSON 表示
 python3 swap_helper.py --size-mib 1024 --dry-run   # ヘルパーの計画表示
 python3 swap_helper.py --size-mib 0 --dry-run      # オフの計画表示
@@ -124,7 +131,9 @@ python3 -m unittest discover -s tests -v           # テスト（実スワップ
 
 | ファイル | 役割 |
 | --- | --- |
-| `swap_manager.py` | GUI 本体（Tkinter、非特権） |
+| `swap_manager.py` | アプリ本体（非特権）。127.0.0.1 限定・トークン付きの小さな HTTP サーバーで `web/` を配信し、Qt WebEngine のウィンドウで表示 |
+| `web/index.html`, `web/app.css`, `web/app.js` | 画面（ライト／ダークテーマ対応） |
+| `web/icon.svg` | 画面用アイコン（`packaging/` のアイコンと同じ） |
 | `swap_helper.py` | 特権ヘルパー（pkexec 経由、容量ホワイトリスト・固定パス） |
 | `swap_common.py` | 共通ロジック（`/proc/swaps` 解析・状態判定・整形） |
 | `packaging/xyz.enoki.swapmanager.desktop` | デスクトップエントリ |
@@ -139,6 +148,7 @@ deb インストール時の配置:
 
 - `/usr/bin/swap-manager` … GUI ランチャー
 - `/usr/lib/swap-manager/swap_manager.py`, `swap_common.py`
+- `/usr/share/swap-manager/web/` … 画面（HTML/CSS/JS・アイコン）
 - `/usr/lib/swap-manager/swap-helper` … 特権ヘルパー（polkit がこのパスを許可）
 - `/usr/share/applications/xyz.enoki.swapmanager.desktop`
 - `/usr/share/polkit-1/actions/xyz.enoki.swapmanager.policy`
@@ -147,6 +157,8 @@ deb インストール時の配置:
 
 - 容量の選択肢は 500MB / 1GB / 2GB / 4GB の 4 つに固定（2026-12-19 の要望）。
   同日に「オフ（0）」も追加（swapoff＋fstab 行除去＋ファイル削除）。
+- 2026-12-19 に画面を Tkinter から Web（Qt WebEngine）へ刷新し、ライト／ダーク
+  テーマ切り替えと新しいアイコンを追加（他の自作アプリと同じ構成）。
 - アプリ名「スワップマネージャー」、アプリ ID `xyz.enoki.swapmanager`、
   対象は Ubuntu。
 - 特権ヘルパーは「固定パス `/swapfile` をホワイトリスト容量で作り直す／オフにする」

@@ -570,5 +570,86 @@ class CliTest(unittest.TestCase):
         self.assertIn("--dry-run", cmd)
 
 
+class WebUiTests(unittest.TestCase):
+    """New web UI backend: helper result parsing, theme settings, local API."""
+
+    def test_parse_helper_output_ok(self):
+        r = manager.parse_helper_output(0, '{"ok": true, "action": "resize", "steps": ["a"]}\n', "")
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["steps"], ["a"])
+
+    def test_parse_helper_output_cancelled(self):
+        r = manager.parse_helper_output(126, "", "")
+        self.assertFalse(r["ok"])
+        self.assertTrue(r["cancelled"])
+
+    def test_parse_helper_output_error(self):
+        r = manager.parse_helper_output(1, '{"ok": false, "error": "boom"}', "")
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["error"], "boom")
+        r = manager.parse_helper_output(1, "", "trace\nlast line")
+        self.assertEqual(r["error"], "last line")
+
+    def test_theme_settings_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = os.environ.get("XDG_CONFIG_HOME")
+            os.environ["XDG_CONFIG_HOME"] = tmp
+            try:
+                self.assertEqual(manager.load_settings()["theme"], "system")
+                manager.save_settings({"theme": "dark"})
+                self.assertEqual(manager.load_settings()["theme"], "dark")
+                with open(manager.settings_path(), "w") as fh:
+                    fh.write('{"theme": "neon"}')
+                self.assertEqual(manager.load_settings()["theme"], "system")
+            finally:
+                if old is None:
+                    os.environ.pop("XDG_CONFIG_HOME", None)
+                else:
+                    os.environ["XDG_CONFIG_HOME"] = old
+
+    def test_local_api(self):
+        import urllib.error
+        import urllib.request
+
+        with tempfile.TemporaryDirectory() as tmp:
+            old = os.environ.get("XDG_CONFIG_HOME")
+            os.environ["XDG_CONFIG_HOME"] = tmp
+            httpd, url = manager.start_server(0, dry_run=True)
+            try:
+                base = url.split("/?")[0]
+                token = url.split("token=")[1]
+
+                def call(path, body=None, tok=token):
+                    data = None if body is None else json.dumps(body).encode()
+                    req = urllib.request.Request(base + path, data=data, headers={
+                        "X-Swap-Token": tok, "Content-Type": "application/json"})
+                    try:
+                        with urllib.request.urlopen(req, timeout=10) as res:
+                            return res.status, json.loads(res.read() or b"{}")
+                    except urllib.error.HTTPError as err:
+                        return err.code, None
+
+                self.assertEqual(call("/api/status", tok="wrong")[0], 403)
+                code, st = call("/api/status")
+                self.assertEqual(code, 200)
+                self.assertTrue(st["app"]["dry_run"])
+                self.assertEqual([o["size_mib"] for o in st["options"]], [0, 500, 1024, 2048, 4096])
+                self.assertEqual(st["theme"], "system")
+                self.assertEqual(call("/api/theme", {"theme": "neon"})[0], 400)
+                self.assertEqual(call("/api/theme", {"theme": "light"})[0], 200)
+                self.assertEqual(call("/api/status")[1]["theme"], "light")
+                self.assertEqual(call("/api/apply", {"size_mib": 3000})[0], 400)
+                self.assertEqual(call("/api/apply", {"size_mib": True})[0], 400)
+                with urllib.request.urlopen(url, timeout=10) as res:
+                    self.assertIn(b'data-theme="light"', res.read())
+            finally:
+                httpd.shutdown()
+                httpd.server_close()
+                if old is None:
+                    os.environ.pop("XDG_CONFIG_HOME", None)
+                else:
+                    os.environ["XDG_CONFIG_HOME"] = old
+
+
 if __name__ == "__main__":
     unittest.main()
